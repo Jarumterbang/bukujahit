@@ -326,32 +326,45 @@
 <script>
   /* ====== TUKAR BAHAGIAN INI SAHAJA ====== */
   const CONFIG = {
-    produk: "Jahit Sendiri",
     wa: "60123456789",            // nombor WhatsApp anda, format 60 tanpa + atau sempang
     payLink: "",                  // pilihan: pautan bayaran (Billplz, ToyyibPay, Stripe, dll). Kosongkan jika tiada.
     pos: { sm: 8, ss: 15 },       // kos pos (RM)
-    pakej: [
-      { id: "p1", nama: "1 buku",  nota: "Harga biasa",          harga: 49, qty: 1 },
-      { id: "p2", nama: "2 buku",  nota: "Untuk kongsi dengan kawan", harga: 89, qty: 2 },
-      { id: "p3", nama: "3 buku",  nota: "Jimat paling banyak",  harga: 125, qty: 3 }
-    ]
+    asal: "buku/pola",            // produk yang dipaparkan jika pautan tidak dikenali
+    /* Kunci = kategori/namaproduk, huruf kecil. Tambah produk baru dengan menyalin satu blok. */
+    produk: {
+      "buku/pola": {
+        nama: "Jahit Sendiri",
+        pakej: [
+          { id: "p1", nama: "1 buku", nota: "Harga biasa",               harga: 49,  qty: 1 },
+          { id: "p2", nama: "2 buku", nota: "Untuk kongsi dengan kawan", harga: 89,  qty: 2 },
+          { id: "p3", nama: "3 buku", nota: "Jimat paling banyak",       harga: 125, qty: 3 }
+        ]
+      }
+    }
   };
   /* ======================================= */
 
+  /* Pautan: /kategori/namaproduk/KOD  contoh /buku/pola/ZBK01 */
+  let seg = [];
+  try { seg = location.pathname.split("/").filter(Boolean).map((x) => decodeURIComponent(x)); } catch (e) {}
+  const kunci = ((seg[0] || "") + "/" + (seg[1] || "")).toLowerCase();
+  const P = CONFIG.produk[kunci] || CONFIG.produk[CONFIG.asal];
+  const kod = (seg[2] || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 32).toUpperCase();
+
   const $ = (id) => document.getElementById(id);
   const rm = (n) => "RM" + n.toFixed(n % 1 ? 2 : 0);
-  let sel = CONFIG.pakej[0];
+  let sel = P.pakej[0];
 
-  document.title = CONFIG.produk;
-  $("brandName").textContent = CONFIG.produk;
-  $("footName").textContent = CONFIG.produk;
+  document.title = P.nama;
+  $("brandName").textContent = P.nama;
+  $("footName").textContent = P.nama;
   $("footWa").textContent = "+" + CONFIG.wa;
   $("yr").textContent = new Date().getFullYear();
-  $("heroPrice").textContent = rm(CONFIG.pakej[0].harga);
-  $("barPrice").textContent = rm(CONFIG.pakej[0].harga);
+  $("heroPrice").textContent = rm(P.pakej[0].harga);
+  $("barPrice").textContent = rm(P.pakej[0].harga);
 
   const pk = $("pkgs");
-  CONFIG.pakej.forEach((p, i) => {
+  P.pakej.forEach((p, i) => {
     const l = document.createElement("label");
     l.className = "pkg";
     l.innerHTML = '<input type="radio" name="pakej" value="' + p.id + '"' + (i === 0 ? " checked" : "") +
@@ -363,7 +376,7 @@
   function total() { return sel.harga + ship(); }
 
   function refresh() {
-    $("sumName").textContent = CONFIG.produk + " (" + sel.nama + ")";
+    $("sumName").textContent = P.nama + " (" + sel.nama + ")";
     $("sumPrice").textContent = rm(sel.harga);
     $("sumShip").textContent = rm(ship());
     $("sumTotal").textContent = rm(total());
@@ -374,7 +387,7 @@
     $("sumNote").textContent = ss ? "COD tidak tersedia untuk Sabah, Sarawak dan Labuan." : "";
   }
   document.querySelectorAll('input[name="pakej"]').forEach((r) =>
-    r.addEventListener("change", () => { sel = CONFIG.pakej.find((p) => p.id === r.value); refresh(); }));
+    r.addEventListener("change", () => { sel = P.pakej.find((p) => p.id === r.value); refresh(); }));
   $("wilayah").addEventListener("change", refresh);
   refresh();
 
@@ -397,15 +410,17 @@
     const wil = $("wilayah").value === "ss" ? "Sabah/Sarawak/Labuan" : "Semenanjung";
     const teks = [
       "Salam, saya nak tempah:",
-      CONFIG.produk + " (" + sel.nama + ") " + rm(sel.harga),
+      P.nama + " (" + sel.nama + ") " + rm(sel.harga),
       "Pos (" + wil + "): " + rm(ship()),
       "Jumlah: " + rm(total()),
       "Bayaran: " + bayar,
       "",
       "Nama: " + nama,
       "Tel: " + $("tel").value.trim(),
-      "Alamat: " + alamat + ", " + poskod
-    ].join("\n");
+      "Alamat: " + alamat + ", " + poskod,
+      kod ? "" : null,
+      kod ? "Kod rujukan: " + kod : null
+    ].filter((x) => x !== null).join("\n");
 
     const waUrl = "https://wa.me/" + CONFIG.wa + "?text=" + encodeURIComponent(teks);
     const box = $("result");
